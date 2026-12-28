@@ -17,14 +17,14 @@ class EsiaProviderTest extends EsiaProviderUnitTest
         $maxLoginAttempts = getenv('ESIA_LOGIN_ATTEMPTS') ?: 1;
         for ($loginAttemps = 0; $loginAttemps < $maxLoginAttempts; ++$loginAttemps) {
             $authUrl = $bot->login($loginUrl, $this->redirectUri);
-            if ($authUrl) {
+            if ($authUrl || $bot->getLastError()) {
                 break;
             }
             $loginUrl = $this->provider->getAuthorizationUrl();
         }
 
         $authUrl = filter_var($authUrl, FILTER_VALIDATE_URL, FILTER_NULL_ON_FAILURE);
-        $this->assertNotNull($authUrl, 'Automatic login to ESIA failed. Try again.');
+        $this->assertNotNull($authUrl, $bot->getLastError() ?: 'Automatic login to ESIA failed. Try again.');
 
         return $authUrl;
     }

@@ -71,6 +71,8 @@ class EsiaProviderUnitTest extends TestCase
         $loginUrl = $this->provider->getAuthorizationUrl();
 
         $this->assertStringStartsWith('https://esia-portal1.test.gosuslugi.ru/aas/oauth2/ac', $loginUrl);
+        parse_str(parse_url($loginUrl, PHP_URL_QUERY), $params);
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]+$/D', $params['client_secret']);
     }
 
     public function testResourceOwnerDetailsUrl()

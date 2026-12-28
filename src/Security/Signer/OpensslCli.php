@@ -27,7 +27,7 @@ class OpensslCli extends Signer
     public function sign($message)
     {
         try {
-            return Process::fromArray([
+            $signature = (string) Process::fromArray([
                 $this->toolPath,
                 'smime -sign -binary -outform DER -noattr',
                 '-signer '.escapeshellarg($this->certificatePath),
@@ -35,6 +35,11 @@ class OpensslCli extends Signer
                 '-passin '.escapeshellarg('pass:'.$this->privateKeyPassword),
                 $this->postParams,
             ], $message);
+            if ('' === $signature) {
+                throw SignException::signFailedAsOf('OpenSSL returned an empty signature. Check the OpenSSL command and signing options.');
+            }
+
+            return $signature;
         } catch (RuntimeException $e) {
             throw SignException::signFailedAsOf($e->getMessage(), $e->getCode());
         }

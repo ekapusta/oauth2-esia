@@ -49,8 +49,8 @@ class Factory
     public static function createAuthenticationBot()
     {
         $bot = new AuthenticationBot(
-            'EsiaTest015@yandex.ru',
-            '11111111',
+            getenv('ESIA_TEST_LOGIN') ?: 'EsiaTest009@yandex.ru',
+            getenv('ESIA_TEST_PASSWORD') ?: '11111111',
             !getenv('DISPLAY'),
             'post' == getenv('ESIA_CLIENT_AUTH_METHOD')
         );
@@ -68,29 +68,14 @@ class Factory
             new JoseEncoder(),
             ChainedFormatter::default()
         );
-        $isFresh = method_exists($builder, 'issuedAt');
-        $key = InMemory::file($privateKeyPath);
-
-        if ($isFresh) {
-            $now = new \DateTimeImmutable();
-            $hourLater = new \DateTimeImmutable('+1 hour');
-            $builder->issuedAt($now);
-            $builder->canOnlyBeUsedAfter($now);
-            $builder->expiresAt($hourLater);
-            $builder->withClaim('urn:esia:sbj_id', 1);
-            $builder->withClaim('scope', 'one?oid=123 two?oid=456 three?oid=789 contacts?oid=999');
-        } else {
-            $now = time();
-            $hourLater = $now + 3600;
-            $builder->setIssuedAt($now);
-            $builder->setNotBefore($now);
-            $builder->setExpiration($hourLater);
-            $builder->set('urn:esia:sbj_id', 1);
-            $builder->set('scope', 'one?oid=123 two?oid=456 three?oid=789 contacts?oid=999');
-            $builder->sign($signer, $key);
-        }
-
-        $accessToken = $builder->getToken($signer, $key);
+        $now = new \DateTimeImmutable();
+        $accessToken = $builder
+            ->issuedAt($now)
+            ->canOnlyBeUsedAfter($now)
+            ->expiresAt($now->modify('+1 hour'))
+            ->withClaim('urn:esia:sbj_id', 1)
+            ->withClaim('scope', 'one?oid=123 two?oid=456 three?oid=789 contacts?oid=999')
+            ->getToken($signer, InMemory::file($privateKeyPath));
 
         return new EsiaAccessToken(['access_token' => $accessToken->toString()], $publicKeyPath, $signer);
     }

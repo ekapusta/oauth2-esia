@@ -45,7 +45,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
-          extensions: openssl, json
+          extensions: openssl, json, sodium
           coverage: xdebug
           tools: composer
 
@@ -77,8 +77,17 @@ jobs:
       - name: Pull OpenSSL GOST Docker image
         run: docker pull rnix/openssl-gost
 
+      - name: Allow JWT 4 for compatibility tests below PHP 8.2
+        if: ${{ contains(fromJSON('["7.4", "8.0", "8.1"]'), matrix.php-version) }}
+        run: |
+          composer config --json audit.ignore '{"PKSA-gxrx-sxdy-684f":{"apply":"block","reason":"JWT 5.6.2 requires PHP 8.2 or newer"}}'
+
       - name: Install Composer dependencies
         run: composer install --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Audit latest dependencies
+        if: ${{ matrix.php-version == '8.5' }}
+        run: composer audit
         
       - name: Prefer lowest versions of Composer dependencies
         run: composer update --prefer-lowest --no-progress --prefer-dist --optimize-autoloader

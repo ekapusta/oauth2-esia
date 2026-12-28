@@ -6,5 +6,6 @@
 !/.github
 /composer.lock
 /composer.phar
+/phpunit.xml
 /tests/AuthenticationBot/node_modules
 /vendor/
