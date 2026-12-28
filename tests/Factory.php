@@ -49,8 +49,8 @@ class Factory
     public static function createAuthenticationBot()
     {
         $bot = new AuthenticationBot(
-            'EsiaTest015@yandex.ru',
-            '11111111',
+            getenv('ESIA_TEST_LOGIN') ?: 'EsiaTest009@yandex.ru',
+            getenv('ESIA_TEST_PASSWORD') ?: '11111111',
             !getenv('DISPLAY'),
             'post' == getenv('ESIA_CLIENT_AUTH_METHOD')
         );

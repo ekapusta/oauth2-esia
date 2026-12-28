@@ -257,14 +257,16 @@ var_export($esiaPersonData->toArray());
 Тестирование
 ------------
 
-Node используется для интерактивного логина на тестовый стенд (бот на базе chromium -- puppeteer)
-
 Для подписи запросов нужен OpenSSL с поддержкой `-engine gost`. Если системный
 OpenSSL её не поддерживает, запустите тесты с образом из CI из корня проекта.
 
 ```bash
 export ESIA_CLIENT_OPENSSL_TOOL_PATH="docker run --rm -i -v $(pwd):$(pwd) -v /tmp:/tmp -w $(pwd) rnix/openssl-gost openssl"
 ```
+
+Для входа на тестовый стенд ЕСИА нужны Node.js 18+ и Chromium в `/usr/bin/chromium`.
+Чтобы использовать другую тестовую учётную запись, задайте переменные окружения
+`ESIA_TEST_LOGIN` и `ESIA_TEST_PASSWORD` перед запуском интеграционных тестов.
 
 ```bash
 vendor/bin/simple-phpunit --debug

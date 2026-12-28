@@ -1,71 +1,103 @@
 #!/usr/bin/env node
 'use strict';
 
-const puppeteer = require('puppeteer');
+const puppeteer = require('puppeteer-core');
 
 (async () => {
     const options = parseOptions();
+    if (!options.mobileOrEmail && !options.password) {
+        const credentials = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+        options.mobileOrEmail = credentials.mobileOrEmail;
+        options.password = credentials.password;
+    }
     const browser = await puppeteer.launch({
         headless : options.headless,
         args : [ '--start-maximized', '--no-sandbox'],
         executablePath: '/usr/bin/chromium'
     });
 
-    const page = await browser.newPage();
-    await page.setViewport({width: 1920, height: 1080});
-    const waitOptions = {waitUntil: ['networkidle2', 'domcontentloaded', 'load']};
+    try {
+        await login(await browser.newPage(), options);
+    } finally {
+        await browser.close();
+    }
+})().catch(error => {
+    console.error(error.message);
+    process.exitCode = 1;
+});
 
+async function login(page, options) {
+    await page.setViewport({width: 1920, height: 1080});
+    await page.setRequestInterception(true);
+    const callback = new Promise((resolve, reject) => {
+        page.on('request', request => {
+            if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+                const url = new URL(request.url());
+                if (url.searchParams.has('error') || url.searchParams.has('error_description')) {
+                    reject(authorizationError(url));
+                    return request.abort();
+                }
+            }
+            if (request.url().startsWith(options.redirectUrlPrefix)) {
+                resolve(request.url());
+                return request.abort();
+            }
+            return request.continue();
+        });
+    });
+
+    const result = await Promise.race([callback, submitLogin(page, options)]);
+    console.log(result);
+}
+
+function authorizationError(url) {
+    const description = url.searchParams.get('error_description') || '';
+    for (const key of ['code', 'client_secret', 'access_token', 'id_token', 'refresh_token']) {
+        if (url.searchParams.has(key)) {
+            url.searchParams.set(key, '[redacted]');
+        }
+    }
+    url.hash = '';
+    console.error('ESIA Location: ' + url.href);
+    return new Error(description.match(/ESIA-[0-9]+/)?.[0] || 'OAuth authorization failed');
+}
+
+async function submitLogin(page, options) {
     if (options.post) {
         await page.setContent(generateForm(options.loginUrl, 'post'));
-        const inputElement = await page.$('input[type=submit]');
-        await inputElement.click();
+        await page.click('input[type=submit]');
     } else {
         await page.goto(options.loginUrl);
     }
 
-    await page.waitForNavigation(waitOptions);
+    await waitForStep(page, '#login');
     await page.type('#login', options.mobileOrEmail);
     await page.type('#password', options.password);
+    await page.click('button.plain-button_wide');
+    await waitForStep(page, '#grantAuthorization');
+    await page.click('#grantAuthorization');
+    await waitForStep(page, null);
+}
 
-    await page.setRequestInterception(true);
-    page.on('request', request => {
-        if (request.url().startsWith(options.redirectUrlPrefix)) {
-            console.log(request.url());
-            request.abort();
-            return;
+async function waitForStep(page, selector) {
+    const status = await page.waitForFunction(selector => {
+        const params = new URL(location.href).searchParams;
+        if (params.has('error') || params.has('error_description')) {
+            return location.href;
         }
-        console.error('Requesting '+request.url());
-        request.continue();
-    });
-    page.on('response', response => {
-        console.error('Response from '+response.url());
-        console.error(response.headers());
-        if (response.headers()['content-type'] != 'text/html') {
-            return;
+        if (document.body?.innerText.includes('Неверный логин или пароль')) {
+            return 'Invalid ESIA login or password';
         }
-        response.text().then(result => {
-            console.error('Body from '+response.url());
-            console.error(result);
-        }, e => {
-            // ignore
-        });
-    });
-
-    await Promise.all([
-        page.waitForNavigation(waitOptions),
-        page.click('button.plain-button_wide'),
-    ]);
-
-    const grantAuthorization = await page.$('#grantAuthorization');
-    if (null != grantAuthorization) {
-        await Promise.all([
-            page.waitForNavigation(waitOptions),
-            page.click('#grantAuthorization'),
-        ]);
+        return selector && document.querySelector(selector) ? 'ready' : false;
+    }, {}, selector);
+    const message = await status.jsonValue();
+    if (message.startsWith('https://') || message.startsWith('http://')) {
+        throw authorizationError(new URL(message));
     }
-
-    await browser.close();
-})();
+    if (message !== 'ready') {
+        throw new Error(message);
+    }
+}
 
 function generateForm(url, method) {
     const [action, parameters] = url.split('?')
