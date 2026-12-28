@@ -259,6 +259,13 @@ var_export($esiaPersonData->toArray());
 
 Node используется для интерактивного логина на тестовый стенд (бот на базе chromium -- puppeteer)
 
+Для подписи запросов нужен OpenSSL с поддержкой `-engine gost`. Если системный
+OpenSSL её не поддерживает, запустите тесты с образом из CI из корня проекта.
+
+```bash
+export ESIA_CLIENT_OPENSSL_TOOL_PATH="docker run --rm -i -v $(pwd):$(pwd) -v /tmp:/tmp -w $(pwd) rnix/openssl-gost openssl"
+```
+
 ```bash
 vendor/bin/simple-phpunit --debug
 ```

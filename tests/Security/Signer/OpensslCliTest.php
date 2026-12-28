@@ -2,12 +2,22 @@
 
 namespace Ekapusta\OAuth2Esia\Tests\Security\Signer;
 
+use Ekapusta\OAuth2Esia\Security\Signer\Exception\SignException;
 use Ekapusta\OAuth2Esia\Security\Signer\OpensslCli;
 use Ekapusta\OAuth2Esia\Tests\Factory;
 use Ekapusta\OAuth2Esia\Tests\Security\SignerTest;
 
 class OpensslCliTest extends SignerTest
 {
+    public function testSuccessfulExitWithoutSignatureIsRejected()
+    {
+        $signer = new OpensslCli($this->pathToCertificate(), Factory::KEYS.'ekapusta.gost.test.key', null, 'true');
+
+        $this->expectException(SignException::class);
+        $this->expectExceptionMessage('OpenSSL returned an empty signature');
+        $signer->sign('hello world');
+    }
+
     protected function create(
         $certificatePath = null,
         $privateKeyPath = null,
